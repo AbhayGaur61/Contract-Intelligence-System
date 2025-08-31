@@ -1,0 +1,20 @@
+# Redis Cloud Configuration Template
+# Replace the values below with your Redis Cloud details
+
+# Redis Cloud URL (from your Redis Cloud dashboard)
+REDIS_URL=redis://default:your_password@your_host:your_port
+
+# MongoDB Configuration (if using local MongoDB)
+MONGO_URI=mongodb://localhost:27017
+MONGO_DB_NAME=contracts_db
+MONGO_COLLECTION=contracts
+
+# Application Configuration
+PROJECT_NAME=Contract Intelligence
+API_V1_STR=/api/v1
+
+# Instructions:
+# 1. Copy this file to .env
+# 2. Replace 'your_password', 'your_host', 'your_port' with your Redis Cloud details
+# 3. The Redis URL format is: redis://default:password@host:port
+

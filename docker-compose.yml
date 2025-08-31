@@ -1,0 +1,114 @@
+version: "3.9"
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: contract_mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: contracts_db
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - contract_network
+
+  # Redis for Celery
+  redis:
+    image: redis:7-alpine
+    container_name: contract_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - contract_network
+
+  # Backend API
+  backend:
+    build: ./backend
+    container_name: contract_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGO_URI=mongodb://admin:password123@mongodb:27017/contracts_db?authSource=admin
+      - MONGO_DB_NAME=contracts_db
+      - MONGO_COLLECTION=contracts
+      - REDIS_URL=redis://redis:6379/0
+      - PROJECT_NAME=Contract Intelligence
+      - API_V1_STR=/api/v1
+    volumes:
+      - ./backend:/app
+      - ./uploaded_contracts:/app/uploaded_contracts
+      - ./results:/app/results
+    depends_on:
+      - mongodb
+      - redis
+    networks:
+      - contract_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Celery Worker
+  worker:
+    build: ./worker
+    container_name: contract_worker
+    restart: unless-stopped
+    environment:
+      - MONGO_URI=mongodb://admin:password123@mongodb:27017/contracts_db?authSource=admin
+      - MONGO_DB_NAME=contracts_db
+      - MONGO_COLLECTION=contracts
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - ./worker:/app
+      - ./uploaded_contracts:/app/uploaded_contracts
+      - ./results:/app/results
+    depends_on:
+      - mongodb
+      - redis
+      - backend
+    networks:
+      - contract_network
+    command: celery -A tasks.celery_app worker --loglevel=info -Q contracts
+
+  # Frontend
+  frontend:
+    build: ./frontend
+    container_name: contract_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - contract_network
+
+  # Nginx Reverse Proxy (Optional)
+  nginx:
+    image: nginx:alpine
+    container_name: contract_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - contract_network
+
+volumes:
+  mongodb_data:
+
+networks:
+  contract_network:
+    driver: bridge
